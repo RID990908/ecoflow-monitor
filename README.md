@@ -35,11 +35,10 @@ Full documentation below is in Spanish — jump to [Qué hace](#qué-hace) to co
 
 ## Qué hace
 
-- **Informe bajo demanda** (`/reporte` en Telegram): carga de cada batería, si está cargando o descargando, entrada/salida de energía, si hay corriente conectada, puertos activos, tiempo estimado de autonomía o para llenarse, y tiempo estimado para llegar al 20%.
+- **Informe bajo demanda** (`/reporte` en Telegram): carga de cada batería, si está cargando o descargando, entrada/salida de energía, si hay corriente conectada, puertos activos, tiempo estimado de autonomía o para llenarse, y tiempo estimado para llegar al límite de descarga del equipo.
 - **Informe automático**: se manda cada 45 minutos, pero solo mientras no hay corriente (se fue la luz) — mientras la Delta 2 está cargando por AC no manda informes periódicos. Además tiene un horario silencioso configurable (por defecto 23:30–07:00) en el que se pausa para no interrumpir de noche.
 - **Alertas en tiempo real**:
   - ⚡ Llegó la corriente / 🔌⚠️ Se fue la luz
-  - 🪫 Carga por debajo del umbral configurado (`/alerta <porcentaje>`)
   - 🔋 Carga completa (100%)
   - ⚠️ Datos viejos / conexión MQTT caída (watchdog)
 - **Resumen diario**: cuánto entró de solar y cuánto se consumió en el día, 10 minutos antes de que arranque el horario silencioso.
@@ -83,7 +82,6 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | --- | --- |
 | `/reporte` | Informe detallado al instante |
 | `/cargas` | Plan de batería: meta del horario y proyección según la entrada/salida actual |
-| `/alerta <porcentaje>` | Avisar cuando la carga baje de ese nivel (ej: `/alerta 20`) |
 | `/start` | Qué hace el bot |
 | `/help` | Ver comandos disponibles |
 
@@ -106,7 +104,7 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | `WEATHER_LAT` / `WEATHER_LON` | Coordenadas para el clima y las horas de sol (default: La Habana, `23.1` / `-82.37`) |
 | `WEATHER_REFRESH_MIN` | Minutos entre consultas a Open-Meteo (default: 15). Sin API key; si falla, se conserva el último dato y se reintenta a los 2 min |
 | _(automático)_ | `/api/status` incluye `sky` (`cloud_pct` 0-100, `code` WMO, `is_day`, `sunrise_ts`, `sunset_ts`, `updated_ts`) para que la app dibuje el cielo; es `null` hasta que llega el primer dato |
-| _(automático)_ | `/api/status` incluye `sphere` (`state`: `charging` si entra más de lo que sale, `at_risk` si no carga y no llega a las 08:00 con la reserva, `ok` si sí llega; `dawn_pct`: % proyectado a las 08:00; `reserve_pct`) para pintar la esfera de batería |
+| _(automático)_ | `/api/status` incluye `sphere` (`state`: `charging` si entra más de lo que sale, `at_risk` si no carga y no llega a las 08:00 con la reserva, `ok` si sí llega; `dawn_pct`: % proyectado a las 08:00; `reserve_pct`, siempre el límite de descarga del equipo) para pintar la esfera de batería |
 | `WEEKLY_CLEANUP_WEEKDAY` / `WEEKLY_CLEANUP_HOUR` | Día/hora de la limpieza semanal (default: domingo 4 AM) |
 | `DASHBOARD_URL` | URL pública del dashboard (para el botón "📊 Panel" en Telegram) |
 | `PORT` | Puerto del servidor del dashboard (lo define Railway automáticamente) |
@@ -114,7 +112,7 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 
 ## Deploy
 
-Railway, con un volumen montado en `/data` para persistir el estado (umbral de alerta, última vez que llegó corriente, etc.) entre redeploys.
+Railway, con un volumen montado en `/data` para persistir el estado (última vez que llegó corriente, etc.) entre redeploys.
 
 ```
 railway up --detach

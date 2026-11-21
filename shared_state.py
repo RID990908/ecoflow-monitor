@@ -6,14 +6,13 @@ las funciones que los leen/escriben están repartidas en varios módulos, este
 es el único lugar donde se definen para que todos apunten al mismo estado.
 
 IMPORTANTE para quien toque este archivo: los escalares que cambian en
-tiempo de ejecución (WAS_CHARGING_AC, AC_ORIGIN, GRID_OUT, BATTERY_LOW_THRESHOLD,
-WAS_BELOW_LOW_THRESHOLD, WAS_FULL, LAST_AC_TIMESTAMP, OUTAGE_START_TIMESTAMP,
+tiempo de ejecución (WAS_CHARGING_AC, AC_ORIGIN, GRID_OUT, WAS_FULL, LAST_AC_TIMESTAMP, OUTAGE_START_TIMESTAMP,
 _DATA_STALE_ALERTED, STALE_ACK_BY_USER) deben leerse/escribirse siempre como
 `shared_state.NOMBRE` (atributo del módulo) desde los demás archivos, NUNCA
 con `from shared_state import NOMBRE` — un import directo copia el valor de
 en ese momento y no ve las actualizaciones que haga otro módulo (ej.
-telegram_bot cambia BATTERY_LOW_THRESHOLD con /alerta y dashboard_server
-necesita ver ese cambio en la próxima consulta).
+telegram_bot cambia STALE_ACK_BY_USER con /fuiyo y el monitor necesita ver
+ese cambio en la próxima consulta).
 """
 
 import json
@@ -107,8 +106,8 @@ elif USE_PRIVATE_API:
     log.info("Usando el modo 'private API' (MQTT con email/password) en vez de las developer keys")
 
 # Se persiste en un volumen de Railway (/data por default) para sobrevivir
-# redeploys — sin esto, "ya avisé que llegó la corriente" y los umbrales de
-# alerta se resetean cada vez que se sube código nuevo.
+# redeploys — sin esto, "ya avisé que llegó la corriente" y demás avisos
+# se resetean cada vez que se sube código nuevo.
 STATE_FILE = os.environ.get("STATE_FILE", "/data/state.json")
 
 
@@ -126,8 +125,6 @@ def _save_persisted_state() -> None:
             json.dump(
                 {
                     "was_charging_ac": WAS_CHARGING_AC,
-                    "battery_low_threshold": BATTERY_LOW_THRESHOLD,
-                    "was_below_low_threshold": WAS_BELOW_LOW_THRESHOLD,
                     "was_full": WAS_FULL,
                     "last_ac_timestamp": LAST_AC_TIMESTAMP,
                     "outage_start_timestamp": OUTAGE_START_TIMESTAMP,
@@ -146,8 +143,6 @@ def _save_persisted_state() -> None:
 
 _persisted = _load_persisted_state()
 WAS_CHARGING_AC = _persisted.get("was_charging_ac", False)
-BATTERY_LOW_THRESHOLD = _persisted.get("battery_low_threshold", 20)
-WAS_BELOW_LOW_THRESHOLD = _persisted.get("was_below_low_threshold", False)
 WAS_FULL = _persisted.get("was_full", False)
 LAST_AC_TIMESTAMP = _persisted.get("last_ac_timestamp")
 # Se setea cuando se detecta que se fue la luz (AC presente -> ausente) y se

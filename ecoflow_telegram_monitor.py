@@ -167,8 +167,8 @@ FULL_CHARGE_RESET_THRESHOLD = 95  # baja de esto para poder volver a avisar
 
 
 def ac_check_timer() -> None:
-    """Chequea, en un mismo ciclo: si llegó la corriente, si la carga bajó del
-    umbral configurado con /alerta, y si terminó de cargar (100%)."""
+    """Chequea, en un mismo ciclo: si llegó la corriente y si terminó de
+    cargar (100%)."""
     while True:
         time.sleep(shared_state.AC_CHECK_MINUTES * 60)
         if not shared_state.ECOFLOW_READY:
@@ -207,14 +207,6 @@ def ac_check_timer() -> None:
             shared_state.WAS_CHARGING_AC = is_charging
 
             if soc is not None:
-                is_below = soc < shared_state.BATTERY_LOW_THRESHOLD
-                if is_below and not shared_state.WAS_BELOW_LOW_THRESHOLD:
-                    telegram_bot.send_telegram(f"🪫 La carga bajó de {shared_state.BATTERY_LOW_THRESHOLD}% (ahora {soc:.1f}%).")
-                    log.info("Notificada carga baja (%.1f%%)", soc)
-                if is_below != shared_state.WAS_BELOW_LOW_THRESHOLD:
-                    shared_state.WAS_BELOW_LOW_THRESHOLD = is_below
-                    state_changed = True
-
                 is_full = soc >= FULL_CHARGE_THRESHOLD
                 if is_full and not shared_state.WAS_FULL:
                     telegram_bot.send_telegram(f"🔋 La Delta 2 terminó de cargar ({soc:.1f}%).")

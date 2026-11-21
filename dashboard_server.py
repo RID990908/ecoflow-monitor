@@ -86,6 +86,18 @@ def get_min_discharge_soc(data: dict):
     return _pick(data, "bms_emsStatus.minDsgSoc")
 
 
+# Used only when the device does not send its discharge limit.
+DEFAULT_DISCHARGE_LIMIT = 15
+
+
+def effective_discharge_limit(data: dict) -> int:
+    """The % the app treats as the battery floor: the device's own discharge
+    limit, so there is nothing to configure by hand. 0 is a real value
+    (limit removed); the default only covers a missing field."""
+    limit = get_min_discharge_soc(data)
+    return DEFAULT_DISCHARGE_LIMIT if limit is None else int(round(limit))
+
+
 def _charge_source(pv_w, ac_present, ac_w, system_net_w) -> tuple:
     """(verbo, emoji) de qué está alimentando al sistema (Delta 2 + batería
     extra) en este momento: corriente de la calle > solar (solo o + batería
@@ -162,7 +174,7 @@ def _remain_from_net(soc, net_w, num_batteries) -> dict:
 def _time_to_threshold_eta(soc, net_w, num_batteries, threshold):
     """Datetime estimado (lineal, mismo criterio que pd.remainTime del propio
     dispositivo) en que la carga llega al umbral de batería baja configurado
-    con /alerta, o None si no aplica (cargando, ya por debajo del umbral, o
+    del equipo (min_dsg_soc), o None si no aplica (cargando, ya por debajo del umbral, o
     datos faltantes)."""
     if soc is None or net_w is None or net_w >= 0 or soc <= threshold:
         return None
@@ -327,12 +339,13 @@ def _gather_metrics(passive: bool = False) -> dict:
             "eta_ts": eta.timestamp(),
         }
 
+    discharge_limit = effective_discharge_limit(data)
     if soc_extra is not None:
-        threshold_line = _time_to_threshold_line(avg_soc, system_net_w, 2, shared_state.BATTERY_LOW_THRESHOLD)
-        threshold_eta = _time_to_threshold_eta(avg_soc, system_net_w, 2, shared_state.BATTERY_LOW_THRESHOLD)
+        threshold_line = _time_to_threshold_line(avg_soc, system_net_w, 2, discharge_limit)
+        threshold_eta = _time_to_threshold_eta(avg_soc, system_net_w, 2, discharge_limit)
     else:
-        threshold_line = _time_to_threshold_line(soc_delta2, delta2_net_w, 1, shared_state.BATTERY_LOW_THRESHOLD)
-        threshold_eta = _time_to_threshold_eta(soc_delta2, delta2_net_w, 1, shared_state.BATTERY_LOW_THRESHOLD)
+        threshold_line = _time_to_threshold_line(soc_delta2, delta2_net_w, 1, discharge_limit)
+        threshold_eta = _time_to_threshold_eta(soc_delta2, delta2_net_w, 1, discharge_limit)
 
     ports = [
         ("USB-C", _pick(data, "pd.typec1Watts")),
@@ -350,6 +363,7 @@ def _gather_metrics(passive: bool = False) -> dict:
         "soc_delta2": soc_delta2,
         "soc_extra": soc_extra,
         "min_dsg_soc": get_min_discharge_soc(data),
+        "discharge_limit": discharge_limit,
         "avg_soc": avg_soc,
         "delta2_net_w": delta2_net_w,
         "extra_net_w": extra_net_w,
@@ -900,7 +914,7 @@ def get_dashboard_status(utc_offset_min=None) -> dict:
             m["total_in_w"],
             m["out_w"],
             BATTERY_CAPACITY_WH * 2,
-            shared_state.BATTERY_LOW_THRESHOLD,
+            m["discharge_limit"],
             night_load_w,
         ),
         "plant_plan": _plant_plan(
@@ -909,7 +923,7 @@ def get_dashboard_status(utc_offset_min=None) -> dict:
             m["out_w"],
             m["has_ac"],
             BATTERY_CAPACITY_WH * 2,
-            shared_state.BATTERY_LOW_THRESHOLD,
+            m["discharge_limit"],
             charge_w,
             shared_state.AC_ORIGIN,
             night_load_w,
@@ -925,10 +939,10 @@ def get_dashboard_status(utc_offset_min=None) -> dict:
         # para mostrar adentro del aro, sin repetir la duración que ya
         # muestra "Tiempo restante" arriba.
         "threshold_short": (
-            f"{shared_state.BATTERY_LOW_THRESHOLD}% a las {m['threshold_eta'].strftime('%H:%M')}" if m["threshold_eta"] else None
+            f"{m['discharge_limit']}% a las {m['threshold_eta'].strftime('%H:%M')}" if m["threshold_eta"] else None
         ),
         "threshold_ts": m["threshold_eta"].timestamp() if m["threshold_eta"] else None,
-        "threshold_pct": shared_state.BATTERY_LOW_THRESHOLD,
+        "threshold_pct": m["discharge_limit"],
         # Where the AC comes from, as marked by the user in the app. Detection
         # never waits for it (has_ac is by voltage); this is only a label.
         "ac_origin": shared_state.AC_ORIGIN,
@@ -1602,7 +1616,7 @@ class _DashboardHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        # Preflight de CORS para el POST de /api/alerta (lleva Content-Type:
+        # Preflight de CORS para el POST de /api/ac-origin (lleva Content-Type:
         # application/json, así que el navegador manda OPTIONS antes).
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -1642,22 +1656,7 @@ class _DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
-        if self.path == "/api/alerta":
-            try:
-                length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(length) or b"{}")
-                pct = int(body.get("threshold_pct"))
-                if not (0 <= pct <= 100):
-                    self._send(400, b'{"error":"debe ser un porcentaje entre 0 y 100"}', "application/json")
-                    return
-                shared_state.BATTERY_LOW_THRESHOLD = pct
-                shared_state._save_persisted_state()
-                payload = json.dumps({"threshold_pct": shared_state.BATTERY_LOW_THRESHOLD}).encode("utf-8")
-                self._send(200, payload, "application/json")
-            except Exception as exc:
-                payload = json.dumps({"error": str(exc)}).encode("utf-8")
-                self._send(500, payload, "application/json")
-        elif self.path == "/api/ac-origin":
+        if self.path == "/api/ac-origin":
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length) or b"{}")

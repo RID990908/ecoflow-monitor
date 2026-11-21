@@ -22,6 +22,15 @@ class DischargeLimitTests(unittest.TestCase):
     def test_missing_field_is_none(self):
         self.assertIsNone(dashboard_server.get_min_discharge_soc({"bms_bmsStatus.soc": 80}))
 
+    def test_effective_limit_follows_the_device(self):
+        self.assertEqual(dashboard_server.effective_discharge_limit({"bms_emsStatus.minDsgSoc": 22.0}), 22)
+
+    def test_effective_limit_keeps_zero(self):
+        self.assertEqual(dashboard_server.effective_discharge_limit({"bms_emsStatus.minDsgSoc": 0}), 0)
+
+    def test_effective_limit_falls_back_when_the_device_sends_nothing(self):
+        self.assertEqual(dashboard_server.effective_discharge_limit({}), dashboard_server.DEFAULT_DISCHARGE_LIMIT)
+
 
 if __name__ == "__main__":
     unittest.main()

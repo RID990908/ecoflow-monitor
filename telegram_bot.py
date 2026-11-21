@@ -52,7 +52,6 @@ def set_bot_commands() -> None:
         {"command": "start", "description": "Qué hace este bot"},
         {"command": "reporte", "description": "Informe detallado (Delta 2 y batería extra)"},
         {"command": "cargas", "description": "Plan de batería: meta y proyección según entrada/salida"},
-        {"command": "alerta", "description": "Avisar cuando la carga baje de X% (ej: /alerta 20)"},
         {"command": "help", "description": "Ver comandos disponibles"},
     ]
     resp = requests.post(
@@ -94,7 +93,6 @@ HELP_TEXT = (
     "🤖 *Monitor EcoFlow*\n\n"
     "/reporte — informe detallado (Delta 2 y batería extra)\n"
     "/cargas — plan de batería: meta y proyección según la entrada/salida actual\n"
-    "/alerta <porcentaje> — avisar cuando la carga baje de ese nivel (ej: /alerta 20)\n"
     "/fuiyo — si apagaste vos la Delta 2 y te llegó el aviso de \"no recibo datos\", "
     "mandá esto para que no te siga avisando hasta que vuelva\n"
     "/start — qué hace este bot\n"
@@ -122,13 +120,6 @@ def handle_command(text: str, chat_id: str) -> None:
                 "🌙 Fuera de franja (6:00 AM–12:00 AM): sin plan de batería."
             )
         send_telegram(msg, chat_id=chat_id)
-    elif cmd == "/alerta":
-        if len(parts) < 2 or not parts[1].isdigit() or not (0 <= int(parts[1]) <= 100):
-            send_telegram("Uso: /alerta <porcentaje entre 0 y 100>, ej: /alerta 20", chat_id=chat_id)
-        else:
-            shared_state.BATTERY_LOW_THRESHOLD = int(parts[1])
-            shared_state._save_persisted_state()
-            send_telegram(f"🔔 Te voy a avisar cuando la carga baje de {shared_state.BATTERY_LOW_THRESHOLD}%.", chat_id=chat_id)
     elif cmd == "/fuiyo":
         is_stale, _ = mqtt_client._mqtt_staleness()
         if not is_stale:
