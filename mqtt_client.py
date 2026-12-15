@@ -47,30 +47,54 @@ def build_discharge_limit_command(limit: int) -> dict:
     }
 
 
+_MIN_DSG_KEY = "bms_emsStatus.minDsgSoc"
+
+
 def set_min_discharge_soc(sn: str, limit: int, timeout_s: float = 8.0, poll_s: float = 0.5) -> bool:
     """Fija el límite de descarga y espera a que el equipo lo confirme.
 
-    Devuelve True si el equipo reporta el nuevo minDsgSoc dentro del tiempo, y
-    False si se envió pero no llegó la confirmación (el equipo manda: la UI no
-    debe dar el valor por cambiado hasta verlo en /api/status). Lanza
-    RuntimeError si no hay conexión MQTT privada.
+    Devuelve True solo si el equipo reporta el nuevo minDsgSoc DESPUÉS de enviar
+    el comando (se descarta el valor en caché antes de publicar, así un valor
+    viejo igual al pedido no cuenta como confirmación), y False si se envió pero
+    no llegó la confirmación a tiempo: el equipo manda, la UI no debe dar el
+    valor por cambiado hasta verlo en /api/status. Lanza RuntimeError si no hay
+    conexión MQTT privada o el envío falla.
     """
     if not USE_PRIVATE_API or _mqtt_client is None:
         raise RuntimeError("No hay conexión MQTT con el equipo")
-    _mqtt_client.publish(f"/app/{_mqtt_user_id}/{sn}/thing/property/set", json.dumps(build_discharge_limit_command(limit)))
-    start = time.time()
-    last_refresh = 0.0
-    while time.time() - start < timeout_s:
-        time.sleep(poll_s)
-        with _mqtt_cache_lock:
-            quota = (_device_cache.get(sn) or {}).get("quota") or {}
-        reported = quota.get("bms_emsStatus.minDsgSoc")
-        if reported is not None and int(round(reported)) == int(limit):
-            return True
-        if time.time() - last_refresh >= 2.0:  # empuja un refresco para no depender solo del push espontáneo
-            _request_quota_refresh(sn)
-            last_refresh = time.time()
-    return False
+    with _mqtt_cache_lock:
+        quota = (_device_cache.get(sn) or {}).get("quota")
+        previous = quota.pop(_MIN_DSG_KEY, None) if quota is not None else None
+    confirmed = False
+    try:
+        info = _mqtt_client.publish(
+            f"/app/{_mqtt_user_id}/{sn}/thing/property/set", json.dumps(build_discharge_limit_command(limit))
+        )
+        if getattr(info, "rc", 0) != 0:
+            raise RuntimeError("No se pudo enviar el comando al equipo")
+        _request_quota_refresh(sn)  # empuja un refresco para no depender solo del push espontáneo
+        start = time.time()
+        last_refresh = start
+        while time.time() - start < timeout_s:
+            time.sleep(poll_s)
+            with _mqtt_cache_lock:
+                reported = ((_device_cache.get(sn) or {}).get("quota") or {}).get(_MIN_DSG_KEY)
+            try:
+                if reported is not None and int(round(float(reported))) == int(limit):
+                    confirmed = True
+                    return True
+            except (TypeError, ValueError):
+                pass
+            if time.time() - last_refresh >= 2.0:
+                _request_quota_refresh(sn)
+                last_refresh = time.time()
+        return False
+    finally:
+        if not confirmed and previous is not None:
+            with _mqtt_cache_lock:
+                quota = (_device_cache.get(sn) or {}).get("quota")
+                if quota is not None:
+                    quota.setdefault(_MIN_DSG_KEY, previous)  # sin respuesta: conserva el último valor conocido
 
 
 def _request_quota_refresh(sn: str) -> None:

@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import threading
+import types
 import unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
@@ -21,9 +22,11 @@ TOKEN = "s3cret"
 class FakeMqtt:
     def __init__(self):
         self.published = []
+        self.rc = 0
 
     def publish(self, topic, payload):
         self.published.append((topic, json.loads(payload)))
+        return types.SimpleNamespace(rc=self.rc)
 
 
 class MqttSetterTests(unittest.TestCase):
@@ -38,22 +41,25 @@ class MqttSetterTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def _confirm_after_publish(self, value):
+    def _device_answers(self, on_set=None, on_get=None):
+        """Simula al equipo: al recibir el set (o el pedido de refresco) escribe minDsgSoc en el caché."""
         original = self.fake.publish
 
         def publish(topic, payload):
-            original(topic, payload)
-            if "/property/set" in topic:
-                mqtt_client._device_cache["SN1"] = {
-                    "quota": {"bms_emsStatus.minDsgSoc": value},
-                    "online": True,
-                    "updated_at": 0,
-                }
+            info = original(topic, payload)
+            value = on_set if topic.endswith("/property/set") else on_get if topic.endswith("/property/get") else None
+            if value is not None:
+                mqtt_client._device_cache.setdefault("SN1", {"quota": {}, "online": True, "updated_at": 0})
+                mqtt_client._device_cache["SN1"]["quota"]["bms_emsStatus.minDsgSoc"] = value
+            return info
 
         self.fake.publish = publish
 
+    def _seed(self, value):
+        mqtt_client._device_cache["SN1"] = {"quota": {"bms_emsStatus.minDsgSoc": value, "pd.soc": 80}, "online": True, "updated_at": 0}
+
     def test_publishes_the_delta2_discharge_config_command_on_the_set_topic(self):
-        self._confirm_after_publish(20)
+        self._device_answers(on_set=20)
         mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=1, poll_s=0.01)
         topic, msg = next((t, m) for t, m in self.fake.published if "/property/set" in t)
         self.assertEqual(topic, "/app/u1/SN1/thing/property/set")
@@ -63,16 +69,42 @@ class MqttSetterTests(unittest.TestCase):
         self.assertEqual(msg["version"], "1.0")
 
     def test_confirmed_when_the_device_reports_the_new_limit(self):
-        self._confirm_after_publish(20)
+        self._device_answers(on_set=20)
         self.assertTrue(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=1, poll_s=0.01))
 
     def test_not_confirmed_when_the_device_keeps_the_old_limit(self):
-        self._confirm_after_publish(15)
+        self._device_answers(on_set=15)
         self.assertFalse(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01))
 
     def test_zero_is_a_valid_confirmed_value(self):
-        self._confirm_after_publish(0)
+        self._device_answers(on_set=0)
         self.assertTrue(mqtt_client.set_min_discharge_soc("SN1", 0, timeout_s=1, poll_s=0.01))
+
+    def test_a_stale_cached_value_equal_to_the_request_is_not_a_confirmation(self):
+        self._seed(20)  # el caché dice 20, pero el equipo está mudo
+        self.assertFalse(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01))
+
+    def test_the_last_known_value_is_kept_when_the_device_never_answers(self):
+        self._seed(15)
+        mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01)
+        self.assertEqual(mqtt_client._device_cache["SN1"]["quota"]["bms_emsStatus.minDsgSoc"], 15)
+        self.assertEqual(mqtt_client._device_cache["SN1"]["quota"]["pd.soc"], 80)
+
+    def test_asking_for_the_value_it_already_has_is_confirmed_by_the_refresh_reply(self):
+        self._seed(20)
+        self._device_answers(on_get=20)  # solo responde al pedido de refresco
+        self.assertTrue(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=1, poll_s=0.01))
+
+    def test_a_failed_publish_is_an_error_and_keeps_the_last_known_value(self):
+        self._seed(15)
+        self.fake.rc = 4
+        with self.assertRaises(RuntimeError):
+            mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01)
+        self.assertEqual(mqtt_client._device_cache["SN1"]["quota"]["bms_emsStatus.minDsgSoc"], 15)
+
+    def test_a_non_numeric_reported_value_is_just_not_a_confirmation(self):
+        self._device_answers(on_set="n/a")
+        self.assertFalse(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01))
 
     def test_refuses_to_publish_without_a_mqtt_connection(self):
         with mock.patch.object(mqtt_client, "_mqtt_client", None):
@@ -147,6 +179,40 @@ class EndpointTests(unittest.TestCase):
             self.assertIn("error", body)
         status, _, _ = self._request(
             "POST", "/api/discharge-limit", b"not json", {"X-Control-Token": TOKEN, "Content-Type": "application/json"}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(self.calls, [])
+
+    def test_a_second_change_while_one_is_running_is_refused(self):
+        dashboard_server._discharge_limit_lock.acquire()
+        self.addCleanup(dashboard_server._discharge_limit_lock.release)
+        status, body, _ = self._post({"limit": 20})
+        self.assertEqual(status, 409)
+        self.assertIn("error", body)
+        self.assertEqual(self.calls, [])
+
+    def test_the_lock_is_released_after_a_failure_so_the_next_change_works(self):
+        self.outcome = RuntimeError("sin MQTT")
+        self.assertEqual(self._post({"limit": 20})[0], 502)
+        self.outcome = True
+        self.assertEqual(self._post({"limit": 20})[0], 200)
+
+    def test_hostile_content_length_is_rejected_without_touching_the_device(self):
+        for length in ("-1", "abc", str(2**40), "1025"):
+            conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+            conn.putrequest("POST", "/api/discharge-limit")
+            conn.putheader("X-Control-Token", TOKEN)
+            conn.putheader("Content-Length", length)
+            conn.endheaders()
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 400, length)
+            conn.close()
+        self.assertEqual(self.calls, [])
+
+    def test_absurdly_nested_json_is_a_400_not_a_crash(self):
+        body = ("[" * 500).encode()
+        status, _, _ = self._request(
+            "POST", "/api/discharge-limit", body, {"X-Control-Token": TOKEN, "Content-Type": "application/json"}
         )
         self.assertEqual(status, 400)
         self.assertEqual(self.calls, [])

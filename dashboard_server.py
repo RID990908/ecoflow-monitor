@@ -1621,6 +1621,7 @@ def _parse_utc_offset(query: str):
 
 
 _discharge_limit_lock = threading.Lock()
+_MAX_CONTROL_BODY_BYTES = 1024  # el cuerpo válido es {"limit": N}
 
 
 class _DashboardHandler(http.server.BaseHTTPRequestHandler):
@@ -1699,8 +1700,14 @@ class _DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            length = -1
+        if not 0 <= length <= _MAX_CONTROL_BODY_BYTES:
+            self._send_json(400, {"error": "Cuerpo ausente o demasiado grande"})
+            return
+        try:
             body = json.loads(self.rfile.read(length) or b"{}")
-        except (ValueError, UnicodeDecodeError):
+        except Exception:  # JSON inválido, UTF-8 inválido, anidado excesivo, etc.
             self._send_json(400, {"error": "El cuerpo debe ser JSON"})
             return
         limit = body.get("limit") if isinstance(body, dict) else None
