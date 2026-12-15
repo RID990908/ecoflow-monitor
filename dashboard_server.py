@@ -1139,6 +1139,66 @@ DASHBOARD_HTML = """<!doctype html>
   .pct-eta.eta-ok { color: #4ade80; }
   .pct-eta.eta-warn { color: #f87171; }
   .pct-threshold { font-size: 12px; font-weight: 600; margin-top: 3px; color: #f87171; }
+  /* Límite de descarga: la última línea de la esfera es un chip tocable (diseño
+     01-toque-en-la-esfera). El ::before agranda el área táctil a >= 44 px. */
+  .limit-chip {
+    position: relative; display: inline-flex; gap: 6px; align-items: center;
+    margin-top: 5px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(0,0,0,.32); border: 1px solid rgba(254,202,202,.5);
+    color: #fecaca; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  }
+  .limit-chip::before { content: ""; position: absolute; inset: -14px -18px; }
+  .limit-chip:hover { border-color: #eab308; }
+  .limit-chip:active { transform: scale(.97); }
+  .limit-chip[hidden] { display: none; }
+  .limit-chip:focus-visible, .lim-dialog button:focus-visible, .lim-dialog input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .lim-modal {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(3,6,9,.62); opacity: 0; visibility: hidden;
+    transition: opacity 200ms var(--ease-out), visibility 200ms;
+  }
+  .lim-modal.open { opacity: 1; visibility: visible; }
+  .lim-dialog {
+    width: 340px; max-width: 100%; max-height: 100%; overflow-y: auto;
+    background: #121921; border: 1px solid #303a47; border-radius: 16px; padding: 16px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55); transform: scale(.96);
+    transition: transform 200ms var(--ease-out);
+  }
+  .lim-modal.open .lim-dialog { transform: scale(1); }
+  .lim-dialog button { font: inherit; color: inherit; cursor: pointer; }
+  .lim-dialog h2 { font-size: 16px; margin: 0 0 4px; }
+  .lim-dialog .lim-sub { margin: 0 0 14px; font-size: 12px; line-height: 1.45; color: #9aa6b3; }
+  .lim-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin: 12px 0 6px; }
+  .lim-grid button { grid-column: span 4; min-height: 60px; border-radius: 14px; background: #0b1117; border: 1px solid #303a47; display: flex; align-items: center; justify-content: center; padding: 6px; transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out); }
+  .lim-grid button:nth-child(-n+4) { grid-column: span 3; }
+  .lim-grid button:hover { border-color: #eab308; }
+  .lim-grid button:disabled { opacity: .5; cursor: not-allowed; }
+  .lim-grid button[aria-pressed=true] { background: #2a2410; border-color: #eab308; color: #f5d98b; }
+  .lim-grid b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .lim-grid b small { font-size: 12px; color: #9aa6b3; margin-left: 1px; }
+  .lim-impact { margin: 14px 0 10px; background: #0e141b; border: 1px solid #232c36; border-radius: 11px; padding: 9px 11px; }
+  .lim-impact .k { display: block; font-size: 10px; color: #8593a3; letter-spacing: .3px; margin-bottom: 2px; }
+  .lim-impact b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .lim-token { margin: 0 0 10px; }
+  .lim-token[hidden] { display: none; }
+  .lim-token label { display: block; font-size: 11px; color: #9aa6b3; margin-bottom: 6px; }
+  .lim-token .lim-token-row { display: flex; gap: 8px; }
+  .lim-token input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; background: #0b1117; border: 1px solid #303a47; color: #f5f7fa; padding: 0 12px; font: inherit; font-size: 14px; }
+  .lim-token button { min-height: 44px; padding: 0 14px; border-radius: 12px; font-weight: 800; font-size: 14px; border: 1px solid #303a47; background: #18202a; }
+  .lim-status { min-height: 34px; margin: 0 0 10px; font-size: 12px; line-height: 1.4; color: #9aa6b3; }
+  .lim-status.warn { color: #f5d98b; }
+  .lim-status.ok { color: #4ade80; }
+  .lim-status.err { color: #f87171; }
+  .lim-actions { display: flex; gap: 10px; }
+  .lim-actions button { flex: 1; min-height: 46px; border-radius: 12px; font-weight: 800; font-size: 14px; border: 1px solid #303a47; background: #18202a; transition: transform 160ms var(--ease-out), opacity 160ms; }
+  .lim-actions .primary { flex: 1.6; background: #eab308; border-color: #eab308; color: #1a1405; }
+  .lim-actions button:active { transform: scale(.97); }
+  .lim-actions button:disabled { opacity: .4; cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) {
+    .lim-modal, .lim-dialog, .limit-chip, .lim-grid button, .lim-actions button { transition: none !important; }
+  }
   .eta-box {
     margin-top: 4px; padding: 14px 22px; border-radius: 16px; background: #141b22;
     text-align: center; max-width: 340px; width: 100%;
@@ -1312,7 +1372,7 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="ring" id="ring">
       <div class="ring-inner">
         <div class="pct" id="pct">--%</div>
-        <div class="pct-sub">Tiempo restante<div class="dur" id="dur">--</div><div class="pct-eta" id="pct-eta"></div><div class="pct-threshold" id="pct-threshold"></div></div>
+        <div class="pct-sub">Tiempo restante<div class="dur" id="dur">--</div><div class="pct-eta" id="pct-eta"></div><button type="button" class="limit-chip" id="pct-threshold" aria-haspopup="dialog" aria-expanded="false" aria-controls="lim-modal" aria-label="Cambiar límite de descarga" hidden></button></div>
       </div>
     </div>
     <div class="lateral-overlay-left">
@@ -1394,6 +1454,35 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="eta-goal" id="eta-goal"></div>
   </div>
 
+  <div class="lim-modal" id="lim-modal" aria-hidden="true">
+    <div class="lim-dialog" id="lim-dialog" role="dialog" aria-modal="true" aria-labelledby="lim-title" tabindex="-1">
+      <h2 id="lim-title">Límite de descarga</h2>
+      <p class="lim-sub">El equipo deja de entregar energía al llegar a este nivel. Con 0 % no hay límite.</p>
+      <div class="lim-grid" id="lim-grid" role="group" aria-label="Atajos de reserva">
+        <button type="button" data-set="0" aria-pressed="false"><b>0<small>%</small></b></button>
+        <button type="button" data-set="5" aria-pressed="false"><b>5<small>%</small></b></button>
+        <button type="button" data-set="10" aria-pressed="false"><b>10<small>%</small></b></button>
+        <button type="button" data-set="15" aria-pressed="false"><b>15<small>%</small></b></button>
+        <button type="button" data-set="20" aria-pressed="false"><b>20<small>%</small></b></button>
+        <button type="button" data-set="25" aria-pressed="false"><b>25<small>%</small></b></button>
+        <button type="button" data-set="30" aria-pressed="false"><b>30<small>%</small></b></button>
+      </div>
+      <div class="lim-impact"><span class="k" id="lim-impact-k"></span><b id="lim-impact-v"></b></div>
+      <div class="lim-token" id="lim-token-box" hidden>
+        <label for="lim-token">Código de control</label>
+        <div class="lim-token-row">
+          <input type="password" id="lim-token" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="button" id="lim-token-save">Guardar</button>
+        </div>
+      </div>
+      <p class="lim-status" id="lim-status" role="status" aria-live="polite"></p>
+      <div class="lim-actions">
+        <button type="button" id="lim-cancel">Cancelar</button>
+        <button type="button" class="primary" id="lim-apply">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // Umbrales de color del ring principal (rojo/amarillo/verde). Mismos
     // valores que RING_RED_MAX_PCT/RING_YELLOW_MAX_PCT en App.tsx (Expo) —
@@ -1430,6 +1519,185 @@ DASHBOARD_HTML = """<!doctype html>
       }
     }
 
+    // ---- Límite de descarga (chip en la esfera + modal) ----
+    // El valor mostrado es SIEMPRE el que reporta el equipo (min_dsg_soc de
+    // /api/status); la UI nunca lo cambia por su cuenta salvo que el servidor
+    // confirme (confirmed:true). El código de control vive solo en localStorage
+    // y nunca se pinta ni se loguea.
+    const LIM_VALUES = [0, 5, 10, 15, 20, 25, 30];
+    const LIM_TOKEN_KEY = 'ecoflow_control_token';
+    const LIM_TIMEOUT_MS = 15000;
+    const lim = { state: 'closed', sel: null, applied: null, basis: null, rate: null,
+              short: null, needToken: false, notice: '', unconf: false, detail: '', closeTimer: null };
+    const limEl = (id) => document.getElementById(id);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    function limStoredToken() { try { return localStorage.getItem(LIM_TOKEN_KEY) || ''; } catch (e) { return ''; } }
+    function limClearToken() { try { localStorage.removeItem(LIM_TOKEN_KEY); } catch (e) { /* sin storage */ } }
+    // Hora (reloj del navegador) a la que se llega a N con el consumo actual.
+    function limEta(n) {
+      if (lim.rate == null || lim.basis == null || !(lim.rate > 0) || lim.basis <= n) return '—';
+      const t = new Date(Date.now() + ((lim.basis - n) / lim.rate) * 3600000);
+      return pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+    }
+    function limStatusMsg() {
+      const s = lim.sel, a = lim.applied;
+      if (lim.state === 'sending') return ['', 'Enviando al equipo…'];
+      if (lim.state === 'done') return ['ok', '✓ Listo. El equipo ahora usa ' + a + ' %.'];
+      if (lim.state === 'error') return ['err', 'No se pudo cambiar. El equipo sigue en ' + a + ' %.' + (lim.detail ? ' ' + lim.detail : '')];
+      if (lim.needToken) return [lim.notice ? 'err' : 'warn', lim.notice || 'Escribe el código de control para cambiar el límite.'];
+      if (lim.unconf && s !== a) return ['warn', 'Enviado, aún sin confirmar. Se actualizará cuando el equipo responda.'];
+      if (s == null) return ['', 'Elige un límite.'];
+      if (s === 0) return ['warn', 'Sin límite: la batería puede vaciarse por completo y acortar su vida útil.'];
+      if (s >= 25) return ['warn', 'Un límite alto reduce mucho la energía que puedes usar.'];
+      if (s === a) return ['', 'Es el límite que tiene el equipo ahora.'];
+      return ['', 'Cambiará de ' + a + ' % a ' + s + ' %.'];
+    }
+    function limRender() {
+      const chip = limEl('pct-threshold');
+      if (lim.applied == null) {
+        chip.hidden = true;
+      } else {
+        chip.hidden = false;
+        chip.textContent = lim.short || ('Límite ' + lim.applied + '%');
+      }
+      const open = lim.state !== 'closed';
+      chip.setAttribute('aria-expanded', open ? 'true' : 'false');
+      limEl('lim-modal').classList.toggle('open', open);
+      limEl('lim-modal').setAttribute('aria-hidden', open ? 'false' : 'true');
+      const s = lim.sel;
+      limEl('lim-impact-k').textContent = s == null ? 'Elige un límite' : 'Con el consumo actual llegas al ' + s + ' %';
+      const eta = s == null ? '—' : limEta(s);
+      limEl('lim-impact-v').textContent = eta === '—' ? '—' : 'a las ' + eta;
+      const [cls, msg] = limStatusMsg();
+      const st = limEl('lim-status');
+      st.textContent = msg;
+      st.className = 'lim-status ' + cls;
+      const busy = lim.state === 'sending' || lim.state === 'done';
+      limEl('lim-apply').textContent = lim.state === 'error' ? 'Reintentar' : s === 0 ? 'Quitar límite' : s == null ? 'Aplicar' : 'Aplicar ' + s + ' %';
+      limEl('lim-apply').disabled = busy || s == null || lim.needToken || (s === lim.applied && lim.state !== 'error');
+      limEl('lim-cancel').disabled = lim.state === 'sending';
+      limEl('lim-token-box').hidden = !lim.needToken;
+      document.querySelectorAll('#lim-grid [data-set]').forEach((b) => {
+        b.setAttribute('aria-pressed', Number(b.dataset.set) === s ? 'true' : 'false');
+        b.disabled = busy;
+      });
+    }
+    function limOpen() {
+      if (lim.applied == null || lim.state !== 'closed') return;
+      lim.sel = LIM_VALUES.includes(lim.applied) ? lim.applied : null;
+      lim.state = 'open'; lim.unconf = false; lim.needToken = false; lim.notice = ''; lim.detail = '';
+      limRender();
+      const pre = document.querySelector('#lim-grid [aria-pressed=true]') || document.querySelector('#lim-grid [data-set]');
+      pre.focus();
+    }
+    function limClose() {
+      clearTimeout(lim.closeTimer);
+      lim.state = 'closed'; lim.needToken = false; lim.notice = '';
+      limRender();
+      limEl('pct-threshold').focus();
+    }
+    function limSelect(v) {
+      if (lim.state === 'sending' || lim.state === 'done') return;
+      lim.sel = v; lim.unconf = false; lim.detail = '';
+      if (lim.state === 'error') lim.state = 'open';
+      limRender();
+    }
+    function limFinishDone() {
+      lim.state = 'done'; lim.unconf = false; limRender();
+      clearTimeout(lim.closeTimer);
+      lim.closeTimer = setTimeout(() => { if (lim.state === 'done') limClose(); }, 1600);
+    }
+    async function limApply() {
+      if (lim.sel == null || lim.state === 'sending' || lim.state === 'done') return;
+      const token = limStoredToken();
+      if (!token) {
+        lim.needToken = true; lim.notice = ''; limRender();
+        limEl('lim-token').focus();
+        return;
+      }
+      const n = lim.sel;
+      lim.needToken = false; lim.notice = ''; lim.detail = ''; lim.unconf = false;
+      lim.state = 'sending'; limRender();
+      limEl('lim-dialog').focus();
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), LIM_TIMEOUT_MS);
+      try {
+        const res = await fetch('/api/discharge-limit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Control-Token': token },
+          body: JSON.stringify({ limit: n }),
+          signal: ctrl.signal,
+        });
+        let body = {};
+        try { body = await res.json(); } catch (e) { body = {}; }
+        if (res.ok) {
+          if (body.confirmed === true) {
+            lim.applied = n; // el equipo confirmó este valor
+            limFinishDone();
+            refresh();
+          } else {
+            lim.state = 'open'; lim.unconf = true; limRender();
+          }
+        } else if (res.status === 401) {
+          limClearToken();
+          lim.state = 'open'; lim.needToken = true; lim.notice = 'Código incorrecto'; limRender();
+          limEl('lim-token').focus();
+        } else if (res.status === 503) {
+          lim.state = 'error'; lim.detail = body.error || 'El control no está configurado en el servidor.'; limRender();
+        } else {
+          lim.state = 'error'; lim.detail = body.error || ('Error ' + res.status + '.'); limRender();
+        }
+      } catch (e) {
+        lim.state = 'error';
+        lim.detail = e && e.name === 'AbortError' ? 'El servidor no respondió a tiempo.' : 'Sin conexión con el servidor.';
+        limRender();
+      } finally {
+        clearTimeout(to);
+      }
+    }
+    function limSaveToken() {
+      const input = limEl('lim-token');
+      const v = input.value.trim();
+      if (!v) { input.focus(); return; }
+      try { localStorage.setItem(LIM_TOKEN_KEY, v); } catch (e) { /* sin storage: no se puede guardar */ }
+      input.value = '';
+      lim.needToken = false; lim.notice = '';
+      limApply();
+    }
+    // Cada sondeo de /api/status: actualiza el chip y el valor "actual del
+    // equipo", pero NO toca la selección del usuario mientras el modal está abierto.
+    function limOnStatus(d) {
+      lim.applied = typeof d.min_dsg_soc === 'number' ? d.min_dsg_soc : null;
+      lim.basis = typeof d.limit_basis_soc === 'number' ? d.limit_basis_soc : null;
+      lim.rate = typeof d.discharge_pct_per_h === 'number' ? d.discharge_pct_per_h : null;
+      lim.short = d.threshold_short || null;
+      if (lim.state === 'open' && lim.unconf && lim.applied === lim.sel) { limFinishDone(); return; }
+      limRender();
+    }
+    limEl('pct-threshold').addEventListener('click', limOpen);
+    limEl('lim-apply').addEventListener('click', limApply);
+    limEl('lim-cancel').addEventListener('click', () => { if (lim.state !== 'sending') limClose(); });
+    limEl('lim-token-save').addEventListener('click', limSaveToken);
+    limEl('lim-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') limSaveToken(); });
+    limEl('lim-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-set]');
+      if (b) limSelect(Number(b.dataset.set));
+    });
+    limEl('lim-modal').addEventListener('click', (e) => {
+      if (e.target === limEl('lim-modal') && lim.state !== 'sending') limClose();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (lim.state === 'closed') return;
+      if (e.key === 'Escape') { if (lim.state !== 'sending') limClose(); return; }
+      if (e.key === 'Tab') { // el foco no se escapa del modal
+        const f = Array.from(limEl('lim-dialog').querySelectorAll('button, input')).filter((x) => !x.disabled && !x.closest('[hidden]'));
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !limEl('lim-dialog').contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+
     let reqId = 0;
     async function refresh() {
       const myId = ++reqId;
@@ -1464,7 +1732,7 @@ DASHBOARD_HTML = """<!doctype html>
         const pctEta = document.getElementById('pct-eta');
         pctEta.textContent = d.eta_text || '';
         pctEta.className = 'pct-eta ' + (d.eta_ok ? 'eta-ok' : 'eta-warn');
-        document.getElementById('pct-threshold').textContent = d.threshold_short || '';
+        limOnStatus(d);
 
         document.getElementById('ac-note').textContent = d.last_ac_short || 'sin registro';
 
