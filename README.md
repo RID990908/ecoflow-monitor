@@ -42,6 +42,7 @@ Full documentation below is in Spanish — jump to [Qué hace](#qué-hace) to co
   - 🔋 Carga completa (100%)
   - ⚠️ Datos viejos / conexión MQTT caída (watchdog)
 - **Resumen diario**: cuánto entró de solar y cuánto se consumió en el día, 10 minutos antes de que arranque el horario silencioso.
+- **Aviso de reserva en 0 %**: si durante el horario silencioso el límite de descarga del equipo está en 0 %, la batería puede vaciarse por completo; el bot avisa cada 5 minutos hasta que confirmes con `/reservaok`, subas la reserva o termine el horario silencioso (la confirmación vale solo para esa noche). Si el equipo aún no ha informado su límite, no avisa.
 - **Limpieza semanal automática**: borra los mensajes que mandó el bot (no los del usuario, Telegram no lo permite) todos los domingos a las 4 AM.
 - **Dashboard web en vivo** (Web App de Telegram + URL pública en Railway): círculo de carga tipo app oficial de EcoFlow, con la hora estimada de autonomía bien visible (lo que a la app oficial le falta), íconos de fuente de energía (corriente/solar/batería extra) con estado de carga/descarga, actualización cada 1 segundo leyendo el caché MQTT (sin golpear la conexión con pedidos activos).
 
@@ -57,6 +58,7 @@ Un solo proceso Python (`ecoflow_telegram_monitor.py`), varios threads daemon:
 | `watchdog_timer` | Avisa si se cae la conexión MQTT |
 | `daily_summary_timer` | Resumen diario |
 | `quiet_hours_timer` | Avisa al entrar/salir del horario silencioso |
+| `reserve_zero_timer` | En horario silencioso, avisa cada 5 min si la reserva está en 0 % (ver `reserve_alert.py`) |
 | `weekly_cleanup_timer` | Limpieza semanal de mensajes |
 | `start_private_mqtt` | Conexión MQTT persistente a EcoFlow (Private API) |
 | `run_dashboard_server` | Servidor HTTP del dashboard web |
@@ -82,6 +84,7 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | --- | --- |
 | `/reporte` | Informe detallado al instante |
 | `/cargas` | Plan de batería: meta del horario y proyección según la entrada/salida actual |
+| `/reservaok` | Confirma que está bien tener la reserva en 0 % esta noche y detiene los avisos |
 | `/start` | Qué hace el bot |
 | `/help` | Ver comandos disponibles |
 

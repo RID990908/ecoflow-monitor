@@ -37,6 +37,7 @@ from datetime import datetime, timedelta
 import dashboard_server
 import mqtt_client
 import shared_state
+import reserve_alert
 import telegram_bot
 from shared_state import SN_DELTA2, TZ, log
 
@@ -58,16 +59,8 @@ def _seconds_until_next_slot() -> float:
     return wait.total_seconds()
 
 
-_QUIET_START_MIN = shared_state.QUIET_START_HOUR * 60 + shared_state.QUIET_START_MINUTE
-_QUIET_END_MIN = shared_state.QUIET_END_HOUR * 60 + shared_state.QUIET_END_MINUTE
-
-
 def _in_quiet_hours(now=None) -> bool:
-    now = now or datetime.now(TZ)
-    minute_of_day = now.hour * 60 + now.minute
-    if _QUIET_START_MIN > _QUIET_END_MIN:  # el rango cruza la medianoche
-        return minute_of_day >= _QUIET_START_MIN or minute_of_day < _QUIET_END_MIN
-    return _QUIET_START_MIN <= minute_of_day < _QUIET_END_MIN
+    return shared_state.in_quiet_hours(now)
 
 
 def report_timer() -> None:
@@ -116,6 +109,37 @@ def quiet_hours_timer() -> None:
                 log.info("Horario silencioso desactivado")
         except Exception:
             log.exception("Error en el aviso de horario silencioso")
+
+
+_reserve_last_sent = None
+
+
+def reserve_zero_timer() -> None:
+    """En horario silencioso, si el límite de descarga está en 0 %, avisa cada
+    5 min hasta que el usuario confirme con /reservaok (ver reserve_alert.py)."""
+    global _reserve_last_sent
+    while True:
+        time.sleep(30)
+        if not shared_state.ECOFLOW_READY:
+            continue
+        try:
+            before = {"acked": shared_state.RESERVE_ZERO_ACK, "last_sent": _reserve_last_sent}
+            after, send = reserve_alert.step(
+                before, _in_quiet_hours(), dashboard_server.current_min_dsg_soc(), time.time()
+            )
+            if after["acked"] != before["acked"]:
+                shared_state.RESERVE_ZERO_ACK = after["acked"]
+                shared_state._save_persisted_state()
+            _reserve_last_sent = after["last_sent"]
+            if send:
+                try:
+                    telegram_bot.send_telegram(reserve_alert.alert_text())
+                    log.info("Aviso de reserva en 0 % enviado")
+                except Exception:
+                    _reserve_last_sent = before["last_sent"]  # reintenta en el próximo tick
+                    raise
+        except Exception:
+            log.exception("Error en el aviso de reserva en 0 %")
 
 
 def load_sampler_timer() -> None:
@@ -343,6 +367,7 @@ def main() -> None:
     threading.Thread(target=ac_check_timer, daemon=True).start()
     threading.Thread(target=watchdog_timer, daemon=True).start()
     threading.Thread(target=quiet_hours_timer, daemon=True).start()
+    threading.Thread(target=reserve_zero_timer, daemon=True).start()
     threading.Thread(target=load_sampler_timer, daemon=True).start()
     threading.Thread(target=weekly_cleanup_timer, daemon=True).start()
     threading.Thread(target=dashboard_server.run_dashboard_server, daemon=True).start()

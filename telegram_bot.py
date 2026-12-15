@@ -15,6 +15,7 @@ import requests
 
 import dashboard_server
 import mqtt_client
+import reserve_alert
 import shared_state
 from shared_state import (
     AC_CHECK_MINUTES,
@@ -52,6 +53,7 @@ def set_bot_commands() -> None:
         {"command": "start", "description": "Qué hace este bot"},
         {"command": "reporte", "description": "Informe detallado (Delta 2 y batería extra)"},
         {"command": "cargas", "description": "Plan de batería: meta y proyección según entrada/salida"},
+        {"command": "reservaok", "description": "Confirmar que está bien tener la reserva en 0 %"},
         {"command": "help", "description": "Ver comandos disponibles"},
     ]
     resp = requests.post(
@@ -95,6 +97,8 @@ HELP_TEXT = (
     "/cargas — plan de batería: meta y proyección según la entrada/salida actual\n"
     "/fuiyo — si apagaste vos la Delta 2 y te llegó el aviso de \"no recibo datos\", "
     "mandá esto para que no te siga avisando hasta que vuelva\n"
+    "/reservaok — si la reserva (límite de descarga) está en 0 % en horario silencioso y te avisé, "
+    "confirma que está bien y dejo de avisar\n"
     "/start — qué hace este bot\n"
     "/help — ver esta ayuda\n\n"
     f"Informe automático cada 45 min mientras no hay corriente (pausado de {QUIET_START_HOUR:02d}:{QUIET_START_MINUTE:02d} a "
@@ -134,6 +138,23 @@ def handle_command(text: str, chat_id: str) -> None:
                 "y en cuanto vuelva a recibir datos te confirmo.",
                 chat_id=chat_id,
             )
+    elif cmd == "/reservaok":
+        state = {"acked": shared_state.RESERVE_ZERO_ACK, "last_sent": None}
+        new_state, result = reserve_alert.acknowledge(
+            state, shared_state.in_quiet_hours(), dashboard_server.current_min_dsg_soc()
+        )
+        if result == "ok":
+            shared_state.RESERVE_ZERO_ACK = True
+            shared_state._save_persisted_state()
+            send_telegram(
+                "👍 Anotado. No te aviso más de la reserva en 0 % esta noche. "
+                "Si la subes y la vuelves a dejar en 0, te avisaré de nuevo.",
+                chat_id=chat_id,
+            )
+        elif result == "already":
+            send_telegram("Ya estaba anotado, sigo sin avisarte de la reserva en 0 %.", chat_id=chat_id)
+        else:
+            send_telegram("No hay ningún aviso de reserva activo ahora mismo, no hace falta.", chat_id=chat_id)
     elif cmd == "/start":
         send_telegram(START_TEXT, chat_id=chat_id)
     elif cmd == "/help":

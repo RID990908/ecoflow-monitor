@@ -7,7 +7,7 @@ es el único lugar donde se definen para que todos apunten al mismo estado.
 
 IMPORTANTE para quien toque este archivo: los escalares que cambian en
 tiempo de ejecución (WAS_CHARGING_AC, AC_ORIGIN, GRID_OUT, WAS_FULL, LAST_AC_TIMESTAMP, OUTAGE_START_TIMESTAMP,
-_DATA_STALE_ALERTED, STALE_ACK_BY_USER) deben leerse/escribirse siempre como
+_DATA_STALE_ALERTED, STALE_ACK_BY_USER, RESERVE_ZERO_ACK) deben leerse/escribirse siempre como
 `shared_state.NOMBRE` (atributo del módulo) desde los demás archivos, NUNCA
 con `from shared_state import NOMBRE` — un import directo copia el valor de
 en ese momento y no ve las actualizaciones que haga otro módulo (ej.
@@ -79,6 +79,18 @@ QUIET_START_HOUR = int(os.environ.get("QUIET_START_HOUR", "23"))
 QUIET_START_MINUTE = int(os.environ.get("QUIET_START_MINUTE", "30"))
 QUIET_END_HOUR = int(os.environ.get("QUIET_END_HOUR", "7"))
 QUIET_END_MINUTE = int(os.environ.get("QUIET_END_MINUTE", "0"))
+_QUIET_START_MIN = QUIET_START_HOUR * 60 + QUIET_START_MINUTE
+_QUIET_END_MIN = QUIET_END_HOUR * 60 + QUIET_END_MINUTE
+
+
+def in_quiet_hours(now=None) -> bool:
+    """True si la hora local cae dentro del horario silencioso (cruza la medianoche
+    con los valores por defecto). La usan el monitor y el comando /reservaok."""
+    now = now or datetime.now(TZ)
+    minute_of_day = now.hour * 60 + now.minute
+    if _QUIET_START_MIN > _QUIET_END_MIN:
+        return minute_of_day >= _QUIET_START_MIN or minute_of_day < _QUIET_END_MIN
+    return _QUIET_START_MIN <= minute_of_day < _QUIET_END_MIN
 
 # Plan de la planta eléctrica (plant_plan del dashboard): velocidad de carga
 # por AC de la EcoFlow (W; la planta entrega lo que la EcoFlow le pide), hora local desde la que se calcula el plan y
@@ -130,6 +142,7 @@ def _save_persisted_state() -> None:
                     "outage_start_timestamp": OUTAGE_START_TIMESTAMP,
                     "data_stale_alerted": _DATA_STALE_ALERTED,
                     "stale_ack_by_user": STALE_ACK_BY_USER,
+                    "reserve_zero_ack": RESERVE_ZERO_ACK,
                     "ac_origin": AC_ORIGIN,
                     "grid_out": GRID_OUT,
                     "learned_ac_charge_w": LEARNED_AC_CHARGE_W,
@@ -153,6 +166,10 @@ LAST_AC_TIMESTAMP = _persisted.get("last_ac_timestamp")
 OUTAGE_START_TIMESTAMP = _persisted.get("outage_start_timestamp")
 _DATA_STALE_ALERTED = _persisted.get("data_stale_alerted", False)
 STALE_ACK_BY_USER = _persisted.get("stale_ack_by_user", False)
+# El usuario confirmó con /reservaok que está bien tener la reserva (límite de
+# descarga) en 0 % esta noche; se limpia al subir la reserva o al salir del
+# horario silencioso (ver reserve_alert.py).
+RESERVE_ZERO_ACK = _persisted.get("reserve_zero_ack", False)
 # Origen de la CA marcado por el usuario desde la app: "unclassified" (aún no
 # dijo), "grid" (red de la calle) o "plant" (planta de gas). Es solo una
 # etiqueta: la detección de que hay AC es por voltaje y nunca espera esto.

@@ -98,6 +98,15 @@ def effective_discharge_limit(data: dict) -> int:
     return DEFAULT_DISCHARGE_LIMIT if limit is None else int(round(limit))
 
 
+def current_min_dsg_soc():
+    """Límite de descarga que tiene el equipo ahora (%), o None si aún no se
+    conoce (sin fallback al valor por defecto: para avisos hace falta el dato real)."""
+    if not ECOFLOW_READY:
+        return None
+    limit = _gather_metrics(passive=True).get("min_dsg_soc")
+    return None if limit is None else int(round(limit))
+
+
 def _charge_source(pv_w, ac_present, ac_w, system_net_w) -> tuple:
     """(verbo, emoji) de qué está alimentando al sistema (Delta 2 + batería
     extra) en este momento: corriente de la calle > solar (solo o + batería
