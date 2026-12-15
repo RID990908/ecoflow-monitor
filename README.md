@@ -43,6 +43,7 @@ Full documentation below is in Spanish — jump to [Qué hace](#qué-hace) to co
   - ⚠️ Datos viejos / conexión MQTT caída (watchdog)
 - **Resumen diario**: cuánto entró de solar y cuánto se consumió en el día, 10 minutos antes de que arranque el horario silencioso.
 - **Aviso de reserva en 0 %**: si durante el horario silencioso el límite de descarga del equipo está en 0 %, la batería puede vaciarse por completo; el bot avisa cada 5 minutos hasta que confirmes con `/reservaok`, subas la reserva o termine el horario silencioso (la confirmación vale solo para esa noche). Si el equipo aún no ha informado su límite, no avisa.
+- **Cambiar el límite de descarga desde la web o la app Expo**: tocando la línea de la esfera («15% a las 05:10») se abre una hoja/modal con 0, 5, 10, 15, 20, 25 y 30 %. El valor mostrado es siempre el que reporta el equipo (`minDsgSoc`) y solo cambia cuando el equipo lo confirma. Requiere `CONTROL_TOKEN` (ver abajo).
 - **Limpieza semanal automática**: borra los mensajes que mandó el bot (no los del usuario, Telegram no lo permite) todos los domingos a las 4 AM.
 - **Dashboard web en vivo** (Web App de Telegram + URL pública en Railway): círculo de carga tipo app oficial de EcoFlow, con la hora estimada de autonomía bien visible (lo que a la app oficial le falta), íconos de fuente de energía (corriente/solar/batería extra) con estado de carga/descarga, actualización cada 1 segundo leyendo el caché MQTT (sin golpear la conexión con pedidos activos).
 
@@ -101,6 +102,7 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | `TZ_NAME` | Zona horaria para horas mostradas (default: `America/Havana`) |
 | `QUIET_START_HOUR` / `QUIET_START_MINUTE` | Inicio del horario silencioso (default: 23:30) |
 | `QUIET_END_HOUR` / `QUIET_END_MINUTE` | Fin del horario silencioso (default: 07:00) |
+| `CONTROL_TOKEN` | Código para cambiar el límite de descarga (`POST /api/discharge-limit`, cabecera `X-Control-Token`). Sin esta variable el cambio queda deshabilitado (503). Usa un valor aleatorio de 20+ caracteres, **solo ASCII**; la web y la app lo piden una vez y lo guardan en el dispositivo |
 | `AC_CHARGE_W` | Velocidad de carga por AC de la EcoFlow en W (la planta entrega lo que la EcoFlow le pide), para el `plant_plan` del dashboard (default: 1200). Mientras corre la planta el backend mide el pico de vatios que entran por CA y, una vez medido, usa ese valor en vez de este |
 | _(automático)_ | El `plant_plan` aprende tu consumo por hora del día (muestra cada minuto, se guarda en el estado persistido) y usa el consumo medio esperado de 22:00 a 08:00 en vez de la salida instantánea; sin datos suficientes usa la salida actual |
 | `WEATHER_ENABLED` | `false` apaga el clima del fondo (`sky` queda en `null` y no se hace ninguna llamada de red) (default: `true`) |
@@ -112,6 +114,20 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | `DASHBOARD_URL` | URL pública del dashboard (para el botón "📊 Panel" en Telegram) |
 | `PORT` | Puerto del servidor del dashboard (lo define Railway automáticamente) |
 | `STATE_FILE` | Ruta del archivo de estado persistido (default: `/data/state.json`) |
+
+## API para cambiar el límite de descarga
+
+`POST /api/discharge-limit` con `{"limit": N}` (entero 0–30) y la cabecera `X-Control-Token`. Publica por MQTT el comando de la Delta 2 `{"moduleType":2,"operateType":"dsgCfg","params":{"minDsgSoc":N}}` y espera hasta ~8 s a que el equipo reporte el nuevo valor.
+
+| Respuesta | Significado |
+| --- | --- |
+| `200 {"limit": N, "confirmed": true}` | El equipo reportó el nuevo límite |
+| `200 {"limit": N, "confirmed": false}` | Enviado, pero el equipo aún no lo confirmó (la UI sigue mostrando el valor del equipo) |
+| `400` | Valor fuera de 0–30, no entero, o cuerpo inválido/demasiado grande |
+| `401` / `503` | Código incorrecto / `CONTROL_TOKEN` no configurado (o equipo no configurado) |
+| `409` / `502` | Ya hay un cambio en curso / no se pudo enviar al equipo |
+
+`/api/status` añade `limit_basis_soc` y `discharge_pct_per_h` para estimar a qué hora se llega a cualquier límite. No hay límite de intentos sobre el código: usa uno largo y aleatorio.
 
 ## Deploy
 
