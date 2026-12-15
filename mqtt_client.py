@@ -139,6 +139,7 @@ def _on_mqtt_message(client, userdata, msg):
                 if d.get("online") and "quotaMap" in d:
                     entry.setdefault("quota", {}).update(d["quotaMap"])
                     _mark_bms_slave_seen(sn, d["quotaMap"])
+                    _mark_min_dsg_seen(sn, d["quotaMap"])
                 entry["updated_at"] = time.time()
 
 

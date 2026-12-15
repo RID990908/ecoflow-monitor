@@ -50,11 +50,18 @@ class MqttSetterTests(unittest.TestCase):
 
         def publish(topic, payload):
             info = original(topic, payload)
-            value = on_set if topic.endswith("/property/set") else on_get if topic.endswith("/property/get") else None
-            if value is not None:
+            if topic.endswith("/property/set") and on_set is not None:  # empuje espontáneo
                 msg = types.SimpleNamespace(
                     topic="/app/device/property/SN1",
-                    payload=json.dumps({"params": {"bms_emsStatus.minDsgSoc": value}}).encode(),
+                    payload=json.dumps({"params": {"bms_emsStatus.minDsgSoc": on_set}}).encode(),
+                )
+                mqtt_client._on_mqtt_message(None, None, msg)
+            elif topic.endswith("/property/get") and on_get is not None:  # respuesta al refresco (latestQuotas)
+                msg = types.SimpleNamespace(
+                    topic="/app/u1/SN1/thing/property/get_reply",
+                    payload=json.dumps(
+                        {"operateType": "latestQuotas", "data": {"online": 1, "quotaMap": {"bms_emsStatus.minDsgSoc": on_get}}}
+                    ).encode(),
                 )
                 mqtt_client._on_mqtt_message(None, None, msg)
             return info
@@ -109,6 +116,11 @@ class MqttSetterTests(unittest.TestCase):
     def test_asking_for_the_value_it_already_has_is_confirmed_by_the_refresh_reply(self):
         self._seed(20)
         self._device_answers(on_get=20)  # solo responde al pedido de refresco
+        self.assertTrue(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=1, poll_s=0.01))
+
+    def test_a_change_the_device_only_acknowledges_through_the_refresh_reply_is_confirmed(self):
+        self._seed(15)
+        self._device_answers(on_get=20)  # sin empuje espontáneo: solo responde al pedido de refresco
         self.assertTrue(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=1, poll_s=0.01))
 
     def test_a_failed_publish_is_an_error_and_keeps_the_last_known_value(self):
