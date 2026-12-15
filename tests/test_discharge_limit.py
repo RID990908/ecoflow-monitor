@@ -32,5 +32,18 @@ class DischargeLimitTests(unittest.TestCase):
         self.assertEqual(dashboard_server.effective_discharge_limit({}), dashboard_server.DEFAULT_DISCHARGE_LIMIT)
 
 
+class DischargeRateTests(unittest.TestCase):
+    def test_rate_is_percent_of_capacity_burned_per_hour(self):
+        # 102.4 W sobre una batería de 1024 Wh = 10 % por hora
+        self.assertAlmostEqual(dashboard_server._discharge_pct_per_h(-102.4, 1), 10.0)
+
+    def test_two_batteries_burn_half_the_percent(self):
+        self.assertAlmostEqual(dashboard_server._discharge_pct_per_h(-102.4, 2), 5.0)
+
+    def test_no_rate_when_charging_idle_or_unknown(self):
+        for net_w in (50, 0, None):
+            self.assertIsNone(dashboard_server._discharge_pct_per_h(net_w, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

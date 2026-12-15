@@ -195,6 +195,15 @@ def _time_to_threshold_eta(soc, net_w, num_batteries, threshold):
     return datetime.now(TZ) + timedelta(hours=hours)
 
 
+def _discharge_pct_per_h(net_w, num_batteries):
+    """Porcentaje de la batería que se gasta por hora con el consumo neto actual
+    (mismo criterio lineal que _time_to_threshold_eta), o None si no se descarga.
+    Los clientes lo usan para estimar la hora en que se llega a cualquier límite."""
+    if net_w is None or net_w >= 0:
+        return None
+    return (-net_w) / (BATTERY_CAPACITY_WH * num_batteries) * 100
+
+
 def _time_to_threshold_line(soc, net_w, num_batteries, threshold) -> str:
     eta = _time_to_threshold_eta(soc, net_w, num_batteries, threshold)
     if eta is None:
@@ -354,9 +363,11 @@ def _gather_metrics(passive: bool = False) -> dict:
     if soc_extra is not None:
         threshold_line = _time_to_threshold_line(avg_soc, system_net_w, 2, discharge_limit)
         threshold_eta = _time_to_threshold_eta(avg_soc, system_net_w, 2, discharge_limit)
+        limit_basis_soc, discharge_rate = avg_soc, _discharge_pct_per_h(system_net_w, 2)
     else:
         threshold_line = _time_to_threshold_line(soc_delta2, delta2_net_w, 1, discharge_limit)
         threshold_eta = _time_to_threshold_eta(soc_delta2, delta2_net_w, 1, discharge_limit)
+        limit_basis_soc, discharge_rate = soc_delta2, _discharge_pct_per_h(delta2_net_w, 1)
 
     ports = [
         ("USB-C", _pick(data, "pd.typec1Watts")),
@@ -375,6 +386,8 @@ def _gather_metrics(passive: bool = False) -> dict:
         "soc_extra": soc_extra,
         "min_dsg_soc": get_min_discharge_soc(data),
         "discharge_limit": discharge_limit,
+        "limit_basis_soc": limit_basis_soc,
+        "discharge_pct_per_h": discharge_rate,
         "avg_soc": avg_soc,
         "delta2_net_w": delta2_net_w,
         "extra_net_w": extra_net_w,
@@ -907,6 +920,8 @@ def get_dashboard_status(utc_offset_min=None) -> dict:
         "soc_delta2": m["soc_delta2"],
         "soc_extra": m["soc_extra"],
         "min_dsg_soc": m["min_dsg_soc"],
+        "limit_basis_soc": m["limit_basis_soc"],
+        "discharge_pct_per_h": m["discharge_pct_per_h"],
         "source_verb": m["source_verb"],
         "source_emoji": m["source_emoji"],
         "pv_w": m["pv_w"] or 0,
