@@ -36,21 +36,27 @@ class MqttSetterTests(unittest.TestCase):
             mock.patch.object(mqtt_client, "_mqtt_client", self.fake),
             mock.patch.object(mqtt_client, "_mqtt_user_id", "u1"),
             mock.patch.object(mqtt_client, "USE_PRIVATE_API", True),
+            mock.patch.object(mqtt_client, "SN_DELTA2", "SN1"),
+            mock.patch.dict(mqtt_client._min_dsg_last_seen, {}, clear=True),
             mock.patch.dict(mqtt_client._device_cache, {}, clear=True),
         ):
             p.start()
             self.addCleanup(p.stop)
 
     def _device_answers(self, on_set=None, on_get=None):
-        """Simula al equipo: al recibir el set (o el pedido de refresco) escribe minDsgSoc en el caché."""
+        """Simula al equipo: al recibir el set (o el pedido de refresco) responde por el
+        manejador real de mensajes MQTT, igual que un reporte de telemetría."""
         original = self.fake.publish
 
         def publish(topic, payload):
             info = original(topic, payload)
             value = on_set if topic.endswith("/property/set") else on_get if topic.endswith("/property/get") else None
             if value is not None:
-                mqtt_client._device_cache.setdefault("SN1", {"quota": {}, "online": True, "updated_at": 0})
-                mqtt_client._device_cache["SN1"]["quota"]["bms_emsStatus.minDsgSoc"] = value
+                msg = types.SimpleNamespace(
+                    topic="/app/device/property/SN1",
+                    payload=json.dumps({"params": {"bms_emsStatus.minDsgSoc": value}}).encode(),
+                )
+                mqtt_client._on_mqtt_message(None, None, msg)
             return info
 
         self.fake.publish = publish
@@ -84,11 +90,21 @@ class MqttSetterTests(unittest.TestCase):
         self._seed(20)  # el caché dice 20, pero el equipo está mudo
         self.assertFalse(mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01))
 
-    def test_the_last_known_value_is_kept_when_the_device_never_answers(self):
+    def test_the_known_limit_stays_visible_while_waiting_for_the_device(self):
         self._seed(15)
+        seen_while_waiting = []
+        original = self.fake.publish
+
+        def publish(topic, payload):
+            info = original(topic, payload)
+            if topic.endswith("/property/set"):
+                seen_while_waiting.append(mqtt_client.get_device_quota_cached("SN1").get("bms_emsStatus.minDsgSoc"))
+            return info
+
+        self.fake.publish = publish
         mqtt_client.set_min_discharge_soc("SN1", 20, timeout_s=0.1, poll_s=0.01)
+        self.assertEqual(seen_while_waiting, [15])
         self.assertEqual(mqtt_client._device_cache["SN1"]["quota"]["bms_emsStatus.minDsgSoc"], 15)
-        self.assertEqual(mqtt_client._device_cache["SN1"]["quota"]["pd.soc"], 80)
 
     def test_asking_for_the_value_it_already_has_is_confirmed_by_the_refresh_reply(self):
         self._seed(20)

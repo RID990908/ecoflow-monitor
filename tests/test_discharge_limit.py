@@ -45,5 +45,27 @@ class DischargeRateTests(unittest.TestCase):
             self.assertIsNone(dashboard_server._discharge_pct_per_h(net_w, 1))
 
 
+class StatusFieldsTests(unittest.TestCase):
+    def _metrics(self, out_w):
+        quota = {
+            "bms_bmsStatus.f32ShowSoc": 62.0,
+            "pd.wattsOutSum": out_w,
+            "pd.wattsInSum": 0,
+            "bms_emsStatus.minDsgSoc": 15,
+        }
+        from unittest import mock
+
+        with mock.patch.object(dashboard_server.mqtt_client, "get_device_quota_cached", lambda sn: quota):
+            return dashboard_server._gather_metrics(passive=True)
+
+    def test_exposes_the_basis_soc_and_the_discharge_rate(self):
+        m = self._metrics(102)
+        self.assertEqual(m["limit_basis_soc"], 62.0)
+        self.assertAlmostEqual(m["discharge_pct_per_h"], 102 / 1024 * 100, places=1)
+
+    def test_no_rate_when_nothing_is_being_drawn(self):
+        self.assertIsNone(self._metrics(0)["discharge_pct_per_h"])
+
+
 if __name__ == "__main__":
     unittest.main()

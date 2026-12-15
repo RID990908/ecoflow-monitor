@@ -103,6 +103,14 @@ class QuietHoursTests(unittest.TestCase):
         self.assertTrue(shared_state.in_quiet_hours(self._at(3, 0)))
         self.assertTrue(shared_state.in_quiet_hours(self._at(6, 59)))
 
+    def test_without_arguments_it_uses_the_current_local_time(self):
+        self.assertIn(shared_state.in_quiet_hours(), (True, False))
+        with mock.patch.object(shared_state, "datetime") as fake:
+            fake.now.return_value = self._at(2, 0)
+            self.assertTrue(shared_state.in_quiet_hours())
+            fake.now.return_value = self._at(12, 0)
+            self.assertFalse(shared_state.in_quiet_hours())
+
     def test_outside_the_quiet_window(self):
         self.assertFalse(shared_state.in_quiet_hours(self._at(23, 29)))
         self.assertFalse(shared_state.in_quiet_hours(self._at(7, 0)))
