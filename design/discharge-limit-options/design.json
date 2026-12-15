@@ -1,0 +1,13 @@
+{
+  "title": "Botón de límite de descarga",
+  "brief": "El límite se fija tocando la última línea de la esfera; hoja con siete valores: 0, 5, 10, 15, 20, 25 y 30 %.",
+  "artboards": [
+    {
+      "file": "01-toque-en-la-esfera.html",
+      "title": "1 · Toque en la esfera",
+      "tradeoff": "Cero espacio nuevo: el límite se edita tocando la última línea de la esfera. Menos descubrible, porque el chip es la única pista.",
+      "width": 1000,
+      "height": 1010
+    }
+  ]
+}

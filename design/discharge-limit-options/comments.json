@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "yjghvjhh",
+      "file": "01-toque-en-la-esfera.html",
+      "selector": "#stage > section:nth-of-type(1) > div > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1)",
+      "excerpt": "Autonomía hasta el límite 5 h 38 min",
+      "comment": "esto que dice exactamente ?",
+      "createdAt": "2026-12-15T15:19:03.928Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T15:19:03.935Z",
+      "resolvedAt": "2026-12-15T15:19:41.466Z",
+      "resolution": "Etiquetas aclaradas: «Tiempo hasta el N % con el consumo actual» y «Llega al N % a las» (siguen el valor elegido)."
+    },
+    {
+      "id": "rnmp26an",
+      "file": "01-toque-en-la-esfera.html",
+      "selector": "#stage > section:nth-of-type(1) > div > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1)",
+      "excerpt": "Tiempo hasta el 15 % con el consumo actual 5 h 38 min",
+      "comment": "este ye l de al lado no son lo mismo?",
+      "createdAt": "2026-12-15T15:20:09.908Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T15:20:09.918Z",
+      "resolvedAt": "2026-12-15T15:21:19.486Z",
+      "resolution": "Fusioné las dos tarjetas repetidas en una: «Con el consumo actual llegas al N % a las HH:MM · en X h Y min»."
+    },
+    {
+      "id": "uchpr5th",
+      "file": "01-toque-en-la-esfera.html",
+      "selector": "#stage > section:nth-of-type(1) > div > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > div",
+      "excerpt": "Con el consumo actual llegas al 15 % a las 05:10 · en 5 h 38 min",
+      "comment": "pon esto Con el consumo actual llegas al 15 %\na las 05:10",
+      "createdAt": "2026-12-15T15:22:34.630Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T15:22:34.640Z",
+      "resolvedAt": "2026-12-15T15:23:06.626Z",
+      "resolution": "La tarjeta queda en dos líneas: «Con el consumo actual llegas al N %» / «a las HH:MM» (sin la duración)."
+    },
+    {
+      "id": "3yxurq6x",
+      "file": "01-toque-en-la-esfera.html",
+      "selector": "#stage > section:nth-of-type(1) > div > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(1) > button:nth-of-type(1) > span",
+      "excerpt": "Sin reserva",
+      "comment": "estos textos los puedes quitar de cada uno",
+      "createdAt": "2026-12-15T15:23:21.114Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T15:23:21.124Z",
+      "resolvedAt": "2026-12-15T15:24:10.626Z",
+      "resolution": "Quité las leyendas de las 7 tarjetas (solo queda el número y %); tarjetas más bajas y cifra algo mayor."
+    }
+  ]
+}
