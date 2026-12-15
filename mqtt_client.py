@@ -35,6 +35,44 @@ def _mqtt_topics(sn: str) -> dict:
     }
 
 
+def build_discharge_limit_command(limit: int) -> dict:
+    """Comando de la Delta 2 para el límite de descarga (bms_emsStatus.minDsgSoc, 0-30 %)."""
+    return {
+        "from": "Android",
+        "id": str(int(time.time() * 1000)),
+        "version": "1.0",
+        "moduleType": 2,
+        "operateType": "dsgCfg",
+        "params": {"minDsgSoc": int(limit)},
+    }
+
+
+def set_min_discharge_soc(sn: str, limit: int, timeout_s: float = 8.0, poll_s: float = 0.5) -> bool:
+    """Fija el límite de descarga y espera a que el equipo lo confirme.
+
+    Devuelve True si el equipo reporta el nuevo minDsgSoc dentro del tiempo, y
+    False si se envió pero no llegó la confirmación (el equipo manda: la UI no
+    debe dar el valor por cambiado hasta verlo en /api/status). Lanza
+    RuntimeError si no hay conexión MQTT privada.
+    """
+    if not USE_PRIVATE_API or _mqtt_client is None:
+        raise RuntimeError("No hay conexión MQTT con el equipo")
+    _mqtt_client.publish(f"/app/{_mqtt_user_id}/{sn}/thing/property/set", json.dumps(build_discharge_limit_command(limit)))
+    start = time.time()
+    last_refresh = 0.0
+    while time.time() - start < timeout_s:
+        time.sleep(poll_s)
+        with _mqtt_cache_lock:
+            quota = (_device_cache.get(sn) or {}).get("quota") or {}
+        reported = quota.get("bms_emsStatus.minDsgSoc")
+        if reported is not None and int(round(reported)) == int(limit):
+            return True
+        if time.time() - last_refresh >= 2.0:  # empuja un refresco para no depender solo del push espontáneo
+            _request_quota_refresh(sn)
+            last_refresh = time.time()
+    return False
+
+
 def _request_quota_refresh(sn: str) -> None:
     if _mqtt_client is None:
         return

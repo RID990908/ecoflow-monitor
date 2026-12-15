@@ -13,7 +13,7 @@ Diseño elegido: `design/discharge-limit-options/01-toque-en-la-esfera.html` (op
 
 ## Tasks
 - [x] T0 · S7 · inline · 651be98 aviso de reserva en 0 % + diseño elegido (f469544)
-- [ ] T1 · S5 S6 · inline · backend: `mqtt_client.set_min_discharge_soc`, `POST /api/discharge-limit`, token, tests
+- [x] T1 · S5 S6 · inline · (commit en la rama: «feat(api): set the discharge limit») · backend: `mqtt_client.set_min_discharge_soc`, `POST /api/discharge-limit`, token, tests
 - [ ] T2 · S1-S5 · writer (este repo) · web: chip en la esfera + modal en `dashboard_server.py`
 - [ ] T3 · S1-S5 · writer (repo `ecoflow-monitor-app`) · Expo: chip en la esfera + hoja inferior
 - [ ] T4 · S1-S6 · inline · verificación cruzada, README, notas de despliegue (`CONTROL_TOKEN`, `railway up`)

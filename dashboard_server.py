@@ -12,10 +12,12 @@ resultado que antes para las mismas entradas, solo con las responsabilidades
 separadas en piezas más chicas.
 """
 
+import hmac
 import http.server
 import json
 import math
 import os
+import threading
 import time
 from urllib.parse import parse_qs
 from datetime import datetime, timedelta, timezone
@@ -1603,6 +1605,9 @@ def _parse_utc_offset(query: str):
         return None
 
 
+_discharge_limit_lock = threading.Lock()
+
+
 class _DashboardHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # ya logueamos lo importante aparte; esto evita ruido por cada poll
@@ -1630,7 +1635,7 @@ class _DashboardHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Control-Token")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -1664,8 +1669,50 @@ class _DashboardHandler(http.server.BaseHTTPRequestHandler):
         else:
             self._send(404, b"not found", "text/plain")
 
+    def _send_json(self, code: int, payload: dict) -> None:
+        self._send(code, json.dumps(payload).encode("utf-8"), "application/json")
+
+    def _handle_discharge_limit(self) -> None:
+        """Cambia el límite de descarga del equipo. Sin CONTROL_TOKEN configurado el
+        endpoint queda cerrado, y nunca se toca el equipo antes de validar todo."""
+        if not shared_state.CONTROL_TOKEN:
+            self._send_json(503, {"error": "Control deshabilitado: falta configurar CONTROL_TOKEN en el servidor"})
+            return
+        sent = self.headers.get("X-Control-Token", "")
+        if not hmac.compare_digest(sent.encode("utf-8"), shared_state.CONTROL_TOKEN.encode("utf-8")):
+            self._send_json(401, {"error": "Código de control incorrecto"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"error": "El cuerpo debe ser JSON"})
+            return
+        limit = body.get("limit") if isinstance(body, dict) else None
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 30:
+            self._send_json(400, {"error": "limit debe ser un entero entre 0 y 30"})
+            return
+        if not ECOFLOW_READY:
+            self._send_json(503, {"error": "El equipo no está configurado"})
+            return
+        if not _discharge_limit_lock.acquire(blocking=False):
+            self._send_json(409, {"error": "Ya hay un cambio de límite en curso"})
+            return
+        try:
+            confirmed = mqtt_client.set_min_discharge_soc(SN_DELTA2, limit)
+        except Exception as exc:
+            log.exception("No se pudo cambiar el límite de descarga a %d", limit)
+            self._send_json(502, {"error": str(exc)})
+            return
+        finally:
+            _discharge_limit_lock.release()
+        log.info("Límite de descarga cambiado a %d %% (confirmado por el equipo: %s)", limit, confirmed)
+        self._send_json(200, {"limit": limit, "confirmed": bool(confirmed)})
+
     def do_POST(self):
-        if self.path == "/api/ac-origin":
+        if self.path == "/api/discharge-limit":
+            self._handle_discharge_limit()
+        elif self.path == "/api/ac-origin":
             try:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length) or b"{}")

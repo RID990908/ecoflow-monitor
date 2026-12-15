@@ -92,6 +92,11 @@ def in_quiet_hours(now=None) -> bool:
         return minute_of_day >= _QUIET_START_MIN or minute_of_day < _QUIET_END_MIN
     return _QUIET_START_MIN <= minute_of_day < _QUIET_END_MIN
 
+# Código para poder CAMBIAR el límite de descarga del equipo desde la web o la app
+# (POST /api/discharge-limit, cabecera X-Control-Token). Sin esta variable el
+# endpoint queda deshabilitado: el dashboard es público y esto escribe en el equipo.
+CONTROL_TOKEN = os.environ.get("CONTROL_TOKEN", "").strip()
+
 # Plan de la planta eléctrica (plant_plan del dashboard): velocidad de carga
 # por AC de la EcoFlow (W; la planta entrega lo que la EcoFlow le pide), hora local desde la que se calcula el plan y
 # horas silenciosas en las que la planta nunca corre (22:00-08:00; solo se
