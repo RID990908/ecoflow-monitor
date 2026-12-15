@@ -122,7 +122,7 @@ Como alternativa se usa la misma API que usa la app móvil de EcoFlow ("Private 
 | Respuesta | Significado |
 | --- | --- |
 | `200 {"limit": N, "confirmed": true}` | El equipo reportó el nuevo límite |
-| `200 {"limit": N, "confirmed": false}` | Enviado, pero el equipo aún no lo confirmó (la UI sigue mostrando el valor del equipo) |
+| `200 {"limit": N, "confirmed": false}` | Enviado, pero el equipo aún no lo reportó (el equipo informa `minDsgSoc` de forma periódica, a veces fuera de la ventana de ~8 s). La UI sigue mostrando el valor del equipo y se actualiza sola cuando llega el reporte |
 | `400` | Valor fuera de 0–30, no entero, o cuerpo inválido/demasiado grande |
 | `401` / `503` | Código incorrecto / `CONTROL_TOKEN` no configurado (o equipo no configurado) |
 | `409` / `502` | Ya hay un cambio en curso / no se pudo enviar al equipo |

@@ -80,6 +80,11 @@ def set_min_discharge_soc(sn: str, limit: int, timeout_s: float = 8.0, poll_s: f
         if time.time() - last_refresh >= 2.0:
             _request_quota_refresh(sn)
             last_refresh = time.time()
+    log.warning(
+        "Límite %s sin confirmar tras %.1f s (minDsgSoc visto hace %s s, valor en caché %s)",
+        limit, timeout_s, round(published_at - _min_dsg_last_seen[sn], 1) if sn in _min_dsg_last_seen else "nunca",
+        ((_device_cache.get(sn) or {}).get("quota") or {}).get(_MIN_DSG_KEY),
+    )
     return False
 
 

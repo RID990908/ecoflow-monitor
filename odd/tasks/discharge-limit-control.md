@@ -26,3 +26,4 @@ Diseño elegido: `design/discharge-limit-options/01-toque-en-la-esfera.html` (op
 - L5: «y tienes que agregar una funcionalidad que si a la hora de entrar en modo silencio si esta en 0 tienes que avisarme de que esta en 0 y eso me lo vas a mandar cada 5 min hasta que yo te diga que esta bien que este al 0 la reserva»
 - L6: «vale y puedes hacer la implementacion completa»
 - Límite de slice: la rama ya superó ~400 líneas (T0 = 655); T1..T3 van en commits propios y la entrega se decide al publicar.
+- Prueba real en producción (2026-12-15): 15 → 20 → 15 %, ambos `confirmed: true` y `/api/status` siguió al equipo; el comando `dsgCfg/minDsgSoc` queda verificado contra el equipo real. Hallazgo: el equipo no responde a `latestQuotas` con `minDsgSoc`, solo lo reporta periódicamente, por eso a veces `confirmed:false` (la UI espera el sondeo).
